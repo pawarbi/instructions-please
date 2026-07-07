@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>INSTRUCTIONS, PLEASE. — A Fabric Data Agent Routing Game</title>
+<meta name="description" content="A Papers, Please-style game for learning where Fabric Data Agent instructions belong: Prep for AI or Agent Instructions.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛂</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --booth:#211e1b;
+    --booth2:#2c2823;
+    --desk:#4a4034;
+    --desk-edge:#2c261f;
+    --paper:#e9e0c8;
+    --paper-edge:#c9bd9d;
+    --ink:#2e2a24;
+    --ink-soft:#6b5f43;
+    --parchment:#d8cfae;
+    --parch-dim:#a89d7d;
+    --prep:#6a7f52;
+    --prep-lt:#b9c79b;
+    --agent:#5d7284;
+    --agent-lt:#aebfd0;
+    --deny:#a3402f;
+    --deny-lt:#e0a191;
+    --stamp-good:#2f6b3a;
+    --stamp-bad:#a12b1f;
+    --gold:#c9a44a;
+    --slip:#e9c5c9;
+    --slip-ink:#4a1f22;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at 50% 0%, var(--booth2), var(--booth) 70%);
+    color:var(--parchment);
+    font-family:'VT323','Courier New',monospace;
+    overflow:hidden;
+  }
+  /* CRT vignette + scanlines */
+  #crt{
+    position:fixed; inset:0; pointer-events:none; z-index:90;
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,.07) 0 1px, transparent 1px 3px),
+      radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.45) 100%);
+  }
+
+  .screen{display:none; height:100dvh; width:100%;}
+  .screen.active{display:flex; flex-direction:column;}
+
+  /* ================= START SCREEN ================= */
+  #screen-start{align-items:center; justify-content:center; text-align:center;
+    padding:24px; gap:16px; overflow-y:auto;}
+  .seal{width:120px; height:120px; animation:seal-spin 70s linear infinite;}
+  @keyframes seal-spin{to{transform:rotate(360deg)}}
+  .title-frame{
+    border:6px double var(--gold); padding:10px 30px 16px;
+    transform:rotate(-2deg); background:rgba(0,0,0,.18);
+  }
+  h1{
+    margin:0; font-weight:400; letter-spacing:3px; line-height:.92;
+    font-size:clamp(3rem, 9vw, 5.6rem); color:#e8dfc6;
+    text-shadow:3px 3px 0 rgba(0,0,0,.55);
+  }
+  h1 .accent{color:var(--gold)}
+  .subtitle{letter-spacing:5px; font-size:1.05rem; color:var(--parch-dim); margin:2px 0 0;}
+  .rules{
+    max-width:600px; font-size:1.25rem; line-height:1.4; color:#cfc4a2; margin:0;
+  }
+  .rules b.prep{color:var(--prep-lt)} .rules b.agent{color:var(--agent-lt)} .rules b.deny{color:var(--deny-lt)}
+  .regulation{
+    max-width:560px; font-family:'Special Elite','Courier New',monospace;
+    font-size:.85rem; color:#9a8f6f; border-top:1px dashed #57503f;
+    border-bottom:1px dashed #57503f; padding:8px 4px; margin:2px 0;
+  }
+  .btn{
+    font-family:'VT323',monospace; letter-spacing:2px; cursor:pointer;
+    border-radius:6px; border:3px solid #223d22; background:#3f6b3f; color:#eae0c0;
+    font-size:1.6rem; padding:12px 36px; box-shadow:0 4px 0 rgba(0,0,0,.55);
+    transition:transform .08s;
+  }
+  .btn:hover{filter:brightness(1.1)}
+  .btn:active{transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.55)}
+  .btn:focus-visible, .ctl:focus-visible, button:focus-visible{outline:3px solid var(--gold); outline-offset:2px;}
+  .key-hint{font-size:1rem; color:#8b8163; letter-spacing:2px; margin:0;}
+  .credits{font-family:'Special Elite',monospace; font-size:.72rem; color:#6f6750; max-width:600px; margin-top:8px;}
+  .credits a{color:#93885f}
+  #data-error{display:none; color:var(--deny-lt); font-size:1.1rem; max-width:520px;
+    border:2px solid var(--deny); padding:10px 14px; border-radius:6px;}
+
+  /* ================= GAME SCREEN ================= */
+  #screen-game{padding:10px clamp(8px,3vw,28px) 14px;}
+  #hud{
+    display:flex; gap:6px 18px; justify-content:space-between; flex-wrap:wrap;
+    align-items:center; font-size:1.25rem; letter-spacing:1px; color:var(--parchment);
+    border-bottom:2px solid #57503f; padding-bottom:6px;
+  }
+  #hud .hud-score{color:var(--gold)}
+  #hud .hud-streak.hot{color:#e8a24c}
+  #btn-mute{background:none; border:2px solid #57503f; color:var(--parchment);
+    font-family:inherit; font-size:1rem; padding:2px 10px; border-radius:5px; cursor:pointer; letter-spacing:1px;}
+
+  #desk{
+    flex:1; margin-top:10px; position:relative;
+    display:grid; grid-template-columns:minmax(110px,230px) minmax(300px,1fr) minmax(110px,230px);
+    gap:clamp(8px,2vw,24px); padding:16px; align-items:stretch;
+    background:
+      repeating-linear-gradient(90deg, rgba(0,0,0,.05) 0 2px, transparent 2px 7px),
+      linear-gradient(#4a4034,#3a332a);
+    border:4px solid var(--desk-edge); border-radius:8px;
+    box-shadow:inset 0 0 60px rgba(0,0,0,.45);
+    min-height:0;
+  }
+  #desk.shake{animation:shake .18s linear}
+  @keyframes shake{
+    25%{transform:translate(3px,-2px)} 50%{transform:translate(-3px,2px)}
+    75%{transform:translate(2px,1px)} 100%{transform:translate(0,0)}
+  }
+
+  .tray{
+    border:3px dashed rgba(233,224,200,.3); border-radius:10px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:6px; position:relative; transition:background .15s, border-color .15s, box-shadow .15s;
+    padding:8px; text-align:center; min-height:150px;
+  }
+  .tray .t-label{font-size:clamp(1rem,1.6vw,1.4rem); letter-spacing:2px;}
+  .tray .t-sub{font-size:.95rem; opacity:.65; letter-spacing:1px;}
+  .tray .t-key{position:absolute; bottom:8px; font-size:.9rem; opacity:.5; letter-spacing:1px;}
+  #zone-prep .t-label{color:var(--prep-lt)}
+  #zone-agent .t-label{color:var(--agent-lt)}
+  #zone-prep.hot{background:rgba(106,127,82,.28); border-color:#8ea36b; box-shadow:0 0 18px rgba(142,163,107,.35)}
+  #zone-agent.hot{background:rgba(93,114,132,.28); border-color:#7e97ad; box-shadow:0 0 18px rgba(126,151,173,.35)}
+
+  #center-col{display:flex; flex-direction:column; min-height:0;}
+  #doc-area{flex:1; position:relative; display:flex; align-items:center; justify-content:center; min-height:0;}
+
+  #shredder{
+    height:72px; margin-top:10px; border-radius:8px; position:relative;
+    background:linear-gradient(#5a5348,#403a30);
+    border:3px solid #2b261f;
+    display:flex; align-items:flex-end; justify-content:center;
+    padding-bottom:8px; transition:box-shadow .15s, border-color .15s;
+  }
+  #shredder::before{
+    content:''; position:absolute; top:8px; left:10px; right:10px; height:12px;
+    background:repeating-linear-gradient(90deg, #14110d 0 10px, #3a332a 10px 20px);
+    border-radius:3px; border:1px solid #14110d;
+  }
+  #shredder .t-label{color:var(--deny-lt); letter-spacing:2px; font-size:1.05rem;}
+  #shredder .t-key{position:absolute; right:10px; bottom:8px; font-size:.85rem; opacity:.5;}
+  #shredder.hot{border-color:#c25a44; box-shadow:0 0 18px rgba(194,90,68,.4)}
+  #shredder.chomp{animation:chomp .3s linear}
+  @keyframes chomp{25%{transform:translateY(2px) scaleY(.96)}55%{transform:translateY(-1px)}}
+
+  /* -------- The document -------- */
+  .doc{
+    width:min(780px, 100%); background:var(--paper); color:var(--ink);
+    border:1px solid var(--paper-edge); border-radius:2px;
+    box-shadow:0 12px 26px rgba(0,0,0,.55), inset 0 0 60px rgba(120,100,60,.14);
+    padding-bottom:12px; cursor:grab; user-select:none; -webkit-user-select:none;
+    touch-action:none; position:relative;
+    font-family:'Special Elite','Courier New',monospace;
+    animation:doc-in .4s cubic-bezier(.2,.9,.3,1.1);
+  }
+  @keyframes doc-in{from{transform:translateY(-130%) rotate(-7deg); opacity:0}}
+  .doc.dragging{cursor:grabbing; box-shadow:0 22px 40px rgba(0,0,0,.65);}
+  .doc-head{
+    background:#cfc3a0; border-bottom:2px solid #a89a74; padding:7px 12px;
+    font-family:'VT323',monospace; letter-spacing:1px; font-size:clamp(1rem,1.5vw,1.35rem); color:#4a4234;
+    display:flex; justify-content:space-between; gap:8px;
+  }
+  .doc-cat{
+    margin:10px 14px 0; display:inline-block; font-family:'VT323',monospace;
+    font-size:clamp(1rem,1.4vw,1.3rem); border:2px solid #8a7c58; color:#6b5f43;
+    padding:1px 9px; border-radius:3px; letter-spacing:2px; text-transform:uppercase;
+  }
+  .doc-body{padding:14px 24px 6px; font-size:clamp(1.15rem,2.3vw,2.05rem); line-height:1.5; min-height:130px;}
+  .doc-meta{
+    padding:8px 24px 0; font-size:clamp(.9rem,1.2vw,1.15rem); color:#7a6f56; display:flex;
+    justify-content:space-between; border-top:1px dashed #b3a67f; margin-top:10px;
+    font-family:'VT323',monospace; letter-spacing:1px;
+  }
+
+  .stamp{
+    position:absolute; top:36%; left:50%;
+    transform:translate(-50%,-50%) rotate(-10deg);
+    border:6px solid; border-radius:10px; padding:6px 18px;
+    font-family:'VT323',monospace; font-size:clamp(1.7rem,3vw,2.7rem); letter-spacing:2px;
+    text-transform:uppercase; pointer-events:none; white-space:nowrap;
+    mix-blend-mode:multiply;
+    animation:stamp-in .22s cubic-bezier(.2,2.0,.6,1);
+  }
+  @keyframes stamp-in{from{transform:translate(-50%,-50%) rotate(-10deg) scale(2.6); opacity:0}}
+  .stamp.good{color:var(--stamp-good); border-color:var(--stamp-good); background:rgba(47,107,58,.07)}
+  .stamp.bad{color:var(--stamp-bad); border-color:var(--stamp-bad); background:rgba(161,43,31,.07)}
+
+  /* -------- Controls -------- */
+  #controls{display:flex; gap:12px; justify-content:center; margin-top:12px; flex-wrap:wrap;}
+  .ctl{
+    font-family:'VT323',monospace; font-size:1.2rem; letter-spacing:1px;
+    padding:10px 18px; border:3px solid; border-radius:6px; cursor:pointer;
+    box-shadow:0 3px 0 rgba(0,0,0,.6); transition:transform .08s;
+  }
+  .ctl:active{transform:translateY(2px); box-shadow:0 1px 0 rgba(0,0,0,.6)}
+  .ctl-prep{border-color:var(--prep); color:var(--prep-lt); background:#2e3325}
+  .ctl-deny{border-color:var(--deny); color:var(--deny-lt); background:#38221d}
+  .ctl-agent{border-color:var(--agent); color:var(--agent-lt); background:#242c33}
+
+  /* -------- Toast -------- */
+  #toast{
+    position:fixed; left:50%; bottom:104px; transform:translate(-50%,16px);
+    opacity:0; transition:opacity .2s, transform .2s; z-index:40; pointer-events:none;
+    background:#17150f; border:2px solid var(--prep); color:var(--parchment);
+    padding:12px 24px; max-width:min(760px,92vw); text-align:center; border-radius:6px;
+    font-size:clamp(1.15rem,1.7vw,1.55rem); line-height:1.3;
+  }
+  #toast.show{opacity:1; transform:translate(-50%,0)}
+  #toast .quip{color:#9fb87e; display:block;}
+  #toast .why{display:block; font-size:clamp(1rem,1.4vw,1.3rem); color:#b8ad8c; margin-top:4px;}
+  #toast .pts{color:var(--gold)}
+
+  /* -------- Citation slip -------- */
+  .overlay{position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.45);
+    display:flex; align-items:flex-end; justify-content:center; }
+  .overlay.hidden{display:none}
+  .slip{
+    width:min(680px,94vw); background:var(--slip); color:var(--slip-ink);
+    font-family:'Special Elite','Courier New',monospace;
+    border:2px solid #b98d92; border-bottom:none; border-radius:6px 6px 0 0;
+    padding:16px 22px 24px; transform:translateY(110%);
+    transition:transform .55s steps(7);
+    box-shadow:0 -14px 34px rgba(0,0,0,.55);
+    max-height:80dvh; overflow-y:auto;
+  }
+  .overlay.show .slip{transform:translateY(0)}
+  .slip h3{
+    margin:0 0 10px; text-align:center; font-family:'VT323',monospace; font-weight:400;
+    font-size:clamp(1.6rem,2.2vw,2.2rem); letter-spacing:2px; border-bottom:3px double #a3707a; padding-bottom:6px;
+  }
+  .slip .s-row{margin:9px 0; font-size:clamp(1rem,1.4vw,1.3rem); line-height:1.45;}
+  .slip .s-label{font-family:'VT323',monospace; letter-spacing:1px; color:#7d3d44; font-size:1rem;}
+  .slip .s-badge{display:inline-block; border:2px solid; border-radius:4px; padding:0 8px;
+    font-family:'VT323',monospace; letter-spacing:1px; margin-left:4px;}
+  .slip .b-wrong{color:var(--stamp-bad); border-color:var(--stamp-bad);}
+  .slip .b-right{color:var(--stamp-good); border-color:var(--stamp-good);}
+  .slip .s-quip{font-size:.8rem; color:#8a565e; border-top:1px dashed #b98d92; padding-top:8px; margin-top:12px;}
+  .slip .btn{display:block; margin:14px auto 0; background:#7d3d44; border-color:#4a1f22; font-size:1.25rem; padding:8px 26px;}
+
+  /* ================= END SCREEN ================= */
+  #screen-end{overflow-y:auto; align-items:center; padding:30px 16px 60px; gap:16px;}
+  .report{
+    width:min(580px,94vw); background:var(--paper); color:var(--ink);
+    font-family:'Special Elite','Courier New',monospace;
+    border:1px solid var(--paper-edge); padding:22px 28px;
+    box-shadow:0 14px 34px rgba(0,0,0,.55), inset 0 0 60px rgba(120,100,60,.12);
+  }
+  .report h2{font-family:'VT323',monospace; font-weight:400; text-align:center;
+    letter-spacing:3px; font-size:1.9rem; margin:0 0 4px;}
+  .report .r-sub{text-align:center; font-size:.8rem; color:var(--ink-soft); margin:0 0 14px;
+    border-bottom:3px double #a89a74; padding-bottom:10px;}
+  .r-row{display:flex; justify-content:space-between; border-bottom:1px dashed #b3a67f;
+    padding:6px 0; font-size:1rem;}
+  .rank-stamp{
+    width:max-content; max-width:100%; margin:18px auto 8px; transform:rotate(-5deg);
+    border:5px solid var(--stamp-good); color:var(--stamp-good); border-radius:8px;
+    padding:6px 18px; font-family:'VT323',monospace; font-size:1.5rem; letter-spacing:2px;
+    text-align:center; text-transform:uppercase;
+  }
+  .rank-stamp.bad{border-color:var(--stamp-bad); color:var(--stamp-bad);}
+  .cit-h{font-family:'VT323',monospace; letter-spacing:2px; font-size:1.25rem; margin:18px 0 6px;}
+  .cit{font-size:.88rem; border-left:4px solid var(--deny); padding:7px 10px; margin:8px 0;
+    background:#f2ead6; line-height:1.45;}
+  .cit .c-fix{color:#3d5a33;}
+  .end-actions{display:flex; gap:12px; flex-wrap:wrap; justify-content:center;}
+  .btn.secondary{background:#4a4336; border-color:#2b261f;}
+  a.btn{text-decoration:none; display:inline-block;}
+
+  /* ================= RESPONSIVE ================= */
+  @media (max-width:760px){
+    #hud{font-size:1rem;}
+    #desk{grid-template-columns:64px 1fr 64px; gap:8px; padding:10px;}
+    .tray .t-label{writing-mode:vertical-rl; transform:rotate(180deg); font-size:1.05rem;}
+    .tray .t-sub, .tray .t-key{display:none;}
+    .doc-body{min-height:70px; font-size:.98rem;}
+    .ctl{font-size:1rem; padding:9px 12px;}
+    #toast{bottom:88px; font-size:1rem;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.001s !important; transition-duration:.001s !important;}
+  }
+</style>
+</head>
+<body>
+<div id="crt"></div>
+
+<!-- ==================== START ==================== -->
+<section id="screen-start" class="screen active">
+  <svg class="seal" viewBox="0 0 140 140" aria-hidden="true">
+    <circle cx="70" cy="70" r="66" fill="none" stroke="#c9a44a" stroke-width="3"/>
+    <circle cx="70" cy="70" r="44" fill="none" stroke="#c9a44a" stroke-width="2"/>
+    <defs><path id="sealarc" d="M 70,70 m -55,0 a 55,55 0 1,1 110,0 a 55,55 0 1,1 -110,0"/></defs>
+    <text fill="#c9a44a" font-size="10.5" letter-spacing="2.5" font-family="VT323, monospace">
+      <textPath href="#sealarc">MINISTRY OF DATA AGENTS ★ ROUTING DIVISION ★</textPath>
+    </text>
+    <polygon fill="#c9a44a" points="70,50 75.9,63.1 90,64.5 79.5,74.2 82.4,88.2 70,81 57.6,88.2 60.5,74.2 50,64.5 64.1,63.1"/>
+    <text x="70" y="104" text-anchor="middle" fill="#c9a44a" font-size="12" letter-spacing="2" font-family="VT323, monospace">FORM 27-B</text>
+  </svg>
+
+  <div class="title-frame">
+    <h1>INSTRUCTIONS,<br><span class="accent">PLEASE.</span></h1>
+  </div>
+  <p class="subtitle">MINISTRY OF DATA AGENTS · BORDER ROUTING DIVISION</p>
+
+  <p class="rules">
+    Instruction documents arrive at your booth. Route each one to
+    <b class="prep">PREP FOR AI</b> (semantic model) or
+    <b class="agent">AGENT INSTRUCTIONS</b> (data agent) —
+    or feed anti-patterns to the <b class="deny">SHREDDER</b>.
+    Misrouted documents earn a citation.
+  </p>
+
+  <p class="regulation">REGULATION 27-B §4: Agent-level instructions are invisible
+    to the DAX generation tool. Ignorance is not an excuse.</p>
+
+  <p id="data-error"></p>
+  <button class="btn" id="btn-begin">BEGIN SHIFT</button>
+  <p class="key-hint">← PREP&nbsp;&nbsp;·&nbsp;&nbsp;↓ SHRED&nbsp;&nbsp;·&nbsp;&nbsp;→ AGENT&nbsp;&nbsp;·&nbsp;&nbsp;M MUTE&nbsp;&nbsp;·&nbsp;&nbsp;OR DRAG THE DOCUMENT</p>
+
+  <p class="credits">An unofficial fan-made parody homage to <em>Papers, Please</em> by Lucas Pope.
+    Educational content based on
+    <a href="https://learn.microsoft.com/en-us/fabric/data-science/semantic-model-best-practices" target="_blank" rel="noopener">Microsoft Learn: semantic model best practices for Fabric data agents</a>.
+    Edit <code>scenarios.js</code> to add your own documents.</p>
+</section>
+
+<!-- ==================== GAME ==================== -->
+<section id="screen-game" class="screen">
+  <header id="hud">
+    <span id="hud-day">DAY 1 · 07:00</span>
+    <span id="hud-doc">DOC 0/0</span>
+    <span class="hud-score" id="hud-score">SCORE 0</span>
+    <span class="hud-streak" id="hud-streak">STREAK ×0</span>
+    <button id="btn-mute" aria-label="Toggle sound">SOUND: ON</button>
+  </header>
+
+  <div id="desk">
+    <div class="tray" id="zone-prep">
+      <div class="t-label">PREP FOR AI</div>
+      <div class="t-sub">SEMANTIC MODEL LEVEL</div>
+      <div class="t-key">[←]</div>
+    </div>
+
+    <div id="center-col">
+      <div id="doc-area"></div>
+      <div id="shredder">
+        <div class="t-label">SHREDDER · DENY</div>
+        <div class="t-key">[↓]</div>
+      </div>
+    </div>
+
+    <div class="tray" id="zone-agent">
+      <div class="t-label">AGENT INSTRUCTIONS</div>
+      <div class="t-sub">DATA AGENT LEVEL</div>
+      <div class="t-key">[→]</div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button class="ctl ctl-prep" data-choice="prep">← PREP FOR AI</button>
+    <button class="ctl ctl-deny" data-choice="denied">✕ SHRED IT</button>
+    <button class="ctl ctl-agent" data-choice="agent">AGENT INSTRUCTIONS →</button>
+  </div>
+</section>
+
+<div id="toast" role="status"></div>
+
+<!-- ==================== CITATION ==================== -->
+<div class="overlay hidden" id="citation">
+  <div class="slip" role="alertdialog" aria-label="Citation">
+    <h3>★ CITATION ★<br>PROTOCOL VIOLATION 27-B</h3>
+    <div class="s-row"><span class="s-label">DOCUMENT:</span> <em id="cit-doc"></em></div>
+    <div class="s-row"><span class="s-label">YOUR ROUTING:</span> <span class="s-badge b-wrong" id="cit-yours"></span></div>
+    <div class="s-row"><span class="s-label">CORRECT ROUTING:</span> <span class="s-badge b-right" id="cit-right"></span></div>
+    <div class="s-row"><span class="s-label">REGULATION:</span> <span id="cit-reason"></span></div>
+    <div class="s-quip" id="cit-quip"></div>
+    <button class="btn" id="btn-ack">ACKNOWLEDGE CITATION</button>
+  </div>
+</div>
+
+<!-- ==================== END ==================== -->
+<section id="screen-end" class="screen">
+  <div class="report">
+    <h2>END-OF-SHIFT REPORT</h2>
+    <p class="r-sub">MINISTRY OF DATA AGENTS · PERSONNEL FILE 27-B · CONFIDENTIAL-ISH</p>
+    <div class="r-row"><span>DOCUMENTS PROCESSED</span><span id="end-docs"></span></div>
+    <div class="r-row"><span>CORRECTLY ROUTED</span><span id="end-correct"></span></div>
+    <div class="r-row"><span>ACCURACY</span><span id="end-acc"></span></div>
+    <div class="r-row"><span>BEST STREAK</span><span id="end-streak"></span></div>
+    <div class="r-row"><span>FINAL SCORE</span><span id="end-score"></span></div>
+    <div class="rank-stamp" id="end-rank"></div>
+    <div id="end-citations"></div>
+  </div>
+  <div class="end-actions">
+    <button class="btn" id="btn-again">NEW SHIFT</button>
+    <button class="btn secondary" id="btn-copy">COPY RESULT</button>
+    <a class="btn secondary" href="https://learn.microsoft.com/en-us/fabric/data-science/semantic-model-best-practices" target="_blank" rel="noopener">STUDY THE REGULATIONS</a>
+  </div>
+  <p class="credits">Glory to the star schema.</p>
+</section>
+
+<script src="scenarios.js"></script>
+<script>
+(function(){
+  'use strict';
+
+  /* ---------------- Config & flavor ---------------- */
+  var LABELS = { prep:'PREP FOR AI', agent:'AGENT INSTRUCTIONS', denied:'SHREDDER (DENY)' };
+  var QUIPS_GOOD = [
+    'Cause no problems.',
+    'Glory to the star schema.',
+    'The Ministry thanks you. Your refresh has been approved. This time.',
+    'Filed without incident. Suspiciously competent.',
+    'The Auditor smiles. This is rare. Do not get used to it.',
+    'Correct routing. Your desk plant may live another quarter.',
+    'Approved. No DAX was harmed.',
+    'Your badge photo remains unflattering, but your judgment is sound.'
+  ];
+  var QUIPS_BAD = [
+    'The Auditor has been notified.',
+    'A note has been placed in your permanent file. The file is large.',
+    'Retraining module 27-B is now scheduled during your lunch break.',
+    'The Ministry is disappointed, but not surprised.',
+    'Your stapler privileges are under review.'
+  ];
+  var SUBMITTERS = ['R. DATAWALA','B. LAKEHOUSE','V. SCHEMA','D. AXOVICH','M. EASURE','O. NELAKE','K. IMBALL'];
+  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------------- Data loading ---------------- */
+  function normAnswer(a){
+    a = String(a || '').toLowerCase();
+    if (a.indexOf('prep') >= 0 || a.indexOf('semantic') >= 0) return 'prep';
+    if (a.indexOf('agent') >= 0) return 'agent';
+    if (a.indexOf('den') >= 0 || a.indexOf('reject') >= 0 || a.indexOf('shred') >= 0 ||
+        a.indexOf('neither') >= 0 || a.indexOf('none') >= 0) return 'denied';
+    return null;
+  }
+  function loadScenarios(){
+    var raw = window.SCENARIOS;
+    if (!Array.isArray(raw)) return [];
+    var out = [];
+    for (var i = 0; i < raw.length; i++){
+      var r = raw[i] || {};
+      var ans = normAnswer(r.answer);
+      if (r.scenario && ans && r.reason){
+        out.push({ scenario:String(r.scenario), answer:ans, reason:String(r.reason),
+                   category:String(r.category || 'General') });
+      } else {
+        if (window.console) console.warn('Skipping invalid scenario row', i, r);
+      }
+    }
+    return out;
+  }
+  function shuffle(arr){
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  /* ---------------- Audio ---------------- */
+  var AudioSys = {
+    ctx: null, muted: false,
+    ensure: function(){
+      try{
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      }catch(e){ this.ctx = null; }
+    },
+    tone: function(freq, dur, type, vol, when, glide){
+      if (this.muted || !this.ctx) return;
+      var t = this.ctx.currentTime + (when || 0);
+      var o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type || 'square';
+      o.frequency.setValueAtTime(freq, t);
+      if (glide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + glide), t + dur);
+      g.gain.setValueAtTime(vol || 0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    },
+    noise: function(dur, vol, when, freq){
+      if (this.muted || !this.ctx) return;
+      var t = this.ctx.currentTime + (when || 0);
+      var len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+      var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var src = this.ctx.createBufferSource(); src.buffer = buf;
+      var f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq || 800;
+      var g = this.ctx.createGain();
+      g.gain.setValueAtTime(vol || 0.25, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(f); f.connect(g); g.connect(this.ctx.destination);
+      src.start(t); src.stop(t + dur + 0.02);
+    },
+    thunk: function(){ this.noise(0.12, 0.5, 0, 320); this.tone(72, 0.18, 'sine', 0.5, 0, -40); },
+    ding:  function(){ this.tone(880, 0.09, 'triangle', 0.16, 0.06); this.tone(1318, 0.14, 'triangle', 0.13, 0.14); },
+    buzz:  function(){ this.tone(118, 0.28, 'square', 0.22); this.tone(88, 0.3, 'square', 0.16, 0.02); },
+    slide: function(){ this.noise(0.22, 0.12, 0, 1400); },
+    shred: function(){ this.noise(0.4, 0.3, 0, 2200); this.tone(60, 0.35, 'sawtooth', 0.12, 0, 30); },
+    print: function(){ for (var k = 0; k < 6; k++) this.tone(k % 2 ? 1080 : 900, 0.03, 'square', 0.07, k * 0.06); },
+    click: function(){ this.tone(620, 0.05, 'square', 0.1); }
+  };
+
+  /* ---------------- DOM refs ---------------- */
+  function $(id){ return document.getElementById(id); }
+  var scrStart = $('screen-start'), scrGame = $('screen-game'), scrEnd = $('screen-end');
+  var deskEl = $('desk'), docArea = $('doc-area'), toastEl = $('toast');
+  var citEl = $('citation');
+  var zones = { prep: $('zone-prep'), agent: $('zone-agent'), denied: $('shredder') };
+  var hud = { day: $('hud-day'), doc: $('hud-doc'), score: $('hud-score'), streak: $('hud-streak') };
+
+  /* ---------------- State ---------------- */
+  var state = { deck:[], i:0, score:0, streak:0, best:0, correct:0, citations:[], busy:true };
+  var docEl = null, pos = { dx:0, dy:0 }, drag = null;
+  var ALL = loadScenarios();
+
+  function showScreen(el){
+    [scrStart, scrGame, scrEnd].forEach(function(s){ s.classList.remove('active'); });
+    el.classList.add('active');
+  }
+
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function updateHUD(){
+    var mins = 7 * 60 + state.i * 22;
+    hud.day.textContent = 'DAY 1 · ' + pad(Math.floor(mins / 60) % 24) + ':' + pad(mins % 60);
+    hud.doc.textContent = 'DOC ' + Math.min(state.i + 1, state.deck.length) + '/' + state.deck.length;
+    hud.score.textContent = 'SCORE ' + state.score;
+    hud.streak.textContent = 'STREAK ×' + state.streak;
+    hud.streak.classList.toggle('hot', state.streak >= 3);
+  }
+
+  /* ---------------- Document lifecycle ---------------- */
+  function spawnDoc(){
+    if (state.i >= state.deck.length){ endShift(); return; }
+    var cur = state.deck[state.i];
+    docEl = document.createElement('div');
+    docEl.className = 'doc';
+    docEl.innerHTML =
+      '<div class="doc-head"><span>FORM 27-B</span><span>MINISTRY OF DATA AGENTS</span></div>' +
+      '<span class="doc-cat"></span>' +
+      '<div class="doc-body"></div>' +
+      '<div class="doc-meta"><span>SUBMITTED BY: ' + SUBMITTERS[state.i % SUBMITTERS.length] + '</span>' +
+      '<span>DOC #27B-' + pad(state.i + 1) + '</span></div>';
+    docEl.querySelector('.doc-cat').textContent = cur.category;
+    docEl.querySelector('.doc-body').textContent = '\u201C' + cur.scenario + '\u201D';
+    pos = { dx:0, dy:0 };
+    docEl.addEventListener('pointerdown', onDown);
+    docArea.appendChild(docEl);
+    AudioSys.slide();
+    updateHUD();
+    setTimeout(function(){ state.busy = false; }, REDUCED ? 30 : 420);
+  }
+
+  function clearZoneGlow(){
+    zones.prep.classList.remove('hot');
+    zones.agent.classList.remove('hot');
+    zones.denied.classList.remove('hot');
+  }
+
+  function zoneAt(x, y){
+    for (var k in zones){
+      var r = zones[k].getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return k;
+    }
+    return null;
+  }
+
+  /* ---------------- Dragging ---------------- */
+  function onDown(e){
+    if (state.busy || !docEl) return;
+    drag = { x: e.clientX, y: e.clientY, sx: pos.dx, sy: pos.dy };
+    docEl.classList.add('dragging');
+    try{ docEl.setPointerCapture(e.pointerId); }catch(err){}
+    e.preventDefault();
+  }
+  function onMove(e){
+    if (!drag || !docEl) return;
+    pos.dx = drag.sx + (e.clientX - drag.x);
+    pos.dy = drag.sy + (e.clientY - drag.y);
+    docEl.style.transform = 'translate(' + pos.dx + 'px,' + pos.dy + 'px) rotate(' + (pos.dx * 0.015) + 'deg)';
+    var z = zoneAt(e.clientX, e.clientY);
+    clearZoneGlow();
+    if (z) zones[z].classList.add('hot');
+  }
+  function onUp(e){
+    if (!drag || !docEl) return;
+    var z = zoneAt(e.clientX, e.clientY);
+    drag = null;
+    docEl.classList.remove('dragging');
+    clearZoneGlow();
+    if (z){ decide(z); }
+    else {
+      pos = { dx:0, dy:0 };
+      docEl.style.transition = 'transform .25s';
+      docEl.style.transform = 'translate(0,0)';
+      setTimeout(function(){ if (docEl) docEl.style.transition = ''; }, 260);
+    }
+  }
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+
+  /* ---------------- Fly / shred animations ---------------- */
+  function flyTo(zoneKey, shrink, cb){
+    if (!docEl){ if (cb) cb(); return; }
+    var el = docEl;
+    var dr = el.getBoundingClientRect(), zr = zones[zoneKey].getBoundingClientRect();
+    var tx = pos.dx + (zr.left + zr.width / 2) - (dr.left + dr.width / 2);
+    var ty = pos.dy + (zr.top + zr.height / 2) - (dr.top + dr.height / 2);
+    el.style.transition = REDUCED ? 'none' : 'transform .5s cubic-bezier(.5,-.1,.7,1), opacity .5s';
+    el.style.transform = 'translate(' + tx + 'px,' + ty + 'px) rotate(6deg) scale(' + (shrink ? 0.15 : 0.45) + ')';
+    el.style.opacity = '0';
+    if (zoneKey === 'denied'){
+      zones.denied.classList.add('chomp');
+      setTimeout(function(){ zones.denied.classList.remove('chomp'); }, 350);
+    }
+    setTimeout(function(){ if (cb) cb(); }, REDUCED ? 40 : 520);
+  }
+
+  function removeDoc(){
+    if (docEl && docEl.parentNode) docEl.parentNode.removeChild(docEl);
+    docEl = null;
+  }
+
+  function stampDoc(text, good){
+    if (!docEl) return;
+    var s = document.createElement('div');
+    s.className = 'stamp ' + (good ? 'good' : 'bad');
+    s.textContent = text;
+    docEl.appendChild(s);
+    if (!REDUCED){
+      deskEl.classList.add('shake');
+      setTimeout(function(){ deskEl.classList.remove('shake'); }, 200);
+    }
+  }
+
+  /* ---------------- Toast ---------------- */
+  var toastTimer = null;
+  function toast(quip, why, pts){
+    toastEl.innerHTML = '';
+    var q = document.createElement('span'); q.className = 'quip';
+    q.textContent = quip + (pts ? ' ' : '');
+    if (pts){
+      var p = document.createElement('span'); p.className = 'pts';
+      p.textContent = '+' + pts; q.appendChild(p);
+    }
+    var w = document.createElement('span'); w.className = 'why'; w.textContent = why;
+    toastEl.appendChild(q); toastEl.appendChild(w);
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2600);
+  }
+
+  /* ---------------- Decision ---------------- */
+  function decide(choice){
+    if (state.busy || !docEl) return;
+    state.busy = true;
+    clearZoneGlow();
+    var cur = state.deck[state.i];
+    var isRight = (choice === cur.answer);
+    AudioSys.thunk();
+
+    if (isRight){
+      state.streak += 1;
+      if (state.streak > state.best) state.best = state.streak;
+      state.correct += 1;
+      var mult = 1 + Math.min(state.streak - 1, 10) * 0.1;
+      var pts = Math.round(100 * mult);
+      state.score += pts;
+      stampDoc(choice === 'denied' ? 'DENIED \u2713' : 'ROUTED \u2192 ' + LABELS[choice], true);
+      AudioSys.ding();
+      toast(QUIPS_GOOD[Math.floor(Math.random() * QUIPS_GOOD.length)], cur.reason, pts);
+      updateHUD();
+      setTimeout(function(){
+        if (choice === 'denied') AudioSys.shred();
+        flyTo(choice, choice === 'denied', function(){
+          removeDoc(); state.i += 1; spawnDoc();
+        });
+      }, REDUCED ? 200 : 700);
+    } else {
+      state.streak = 0;
+      state.citations.push({ scenario: cur.scenario, reason: cur.reason,
+                             correct: cur.answer, chose: choice });
+      stampDoc('MISROUTED', false);
+      AudioSys.buzz();
+      updateHUD();
+      setTimeout(function(){ showCitation(cur, choice); }, REDUCED ? 200 : 650);
+    }
+  }
+
+  /* ---------------- Citation ---------------- */
+  var pendingCorrect = null;
+  function showCitation(cur, choice){
+    $('cit-doc').textContent = '\u201C' + cur.scenario + '\u201D';
+    $('cit-yours').textContent = LABELS[choice];
+    $('cit-right').textContent = LABELS[cur.answer];
+    $('cit-reason').textContent = cur.reason;
+    $('cit-quip').textContent = QUIPS_BAD[Math.floor(Math.random() * QUIPS_BAD.length)];
+    pendingCorrect = cur.answer;
+    citEl.classList.remove('hidden');
+    AudioSys.print();
+    requestAnimationFrame(function(){ citEl.classList.add('show'); });
+  }
+  $('btn-ack').addEventListener('click', function(){
+    AudioSys.click();
+    citEl.classList.remove('show');
+    setTimeout(function(){ citEl.classList.add('hidden'); }, REDUCED ? 20 : 260);
+    var target = pendingCorrect; pendingCorrect = null;
+    if (target === 'denied') AudioSys.shred();
+    flyTo(target, target === 'denied', function(){
+      removeDoc(); state.i += 1; spawnDoc();
+    });
+  });
+
+  /* ---------------- End of shift ---------------- */
+  function rankFor(acc){
+    if (acc >= 95) return { t:'MINISTER OF SEMANTIC AFFAIRS', good:true };
+    if (acc >= 85) return { t:'SENIOR ROUTING INSPECTOR', good:true };
+    if (acc >= 70) return { t:'CERTIFIED INSTRUCTION CLERK', good:true };
+    if (acc >= 50) return { t:'PROBATIONARY INTERN', good:false };
+    return { t:'REASSIGNED TO PRINTER MAINTENANCE', good:false };
+  }
+  var lastResult = '';
+  function endShift(){
+    var total = state.deck.length;
+    var acc = total ? Math.round(state.correct / total * 100) : 0;
+    var rank = rankFor(acc);
+    $('end-docs').textContent = total;
+    $('end-correct').textContent = state.correct;
+    $('end-acc').textContent = acc + '%';
+    $('end-streak').textContent = '×' + state.best;
+    $('end-score').textContent = state.score;
+    var rs = $('end-rank');
+    rs.textContent = rank.t;
+    rs.className = 'rank-stamp' + (rank.good ? '' : ' bad');
+
+    var box = $('end-citations');
+    box.innerHTML = '';
+    var h = document.createElement('div'); h.className = 'cit-h';
+    if (state.citations.length === 0){
+      h.textContent = 'CITATIONS ISSUED: NONE';
+      box.appendChild(h);
+      var p = document.createElement('div'); p.className = 'cit';
+      p.style.borderLeftColor = '#3d5a33';
+      p.textContent = 'A flawless shift. The Ministry is watching you with suspicion and admiration.';
+      box.appendChild(p);
+    } else {
+      h.textContent = 'CITATIONS ISSUED: ' + state.citations.length;
+      box.appendChild(h);
+      state.citations.forEach(function(c){
+        var d = document.createElement('div'); d.className = 'cit';
+        var s1 = document.createElement('div');
+        s1.textContent = '\u201C' + c.scenario + '\u201D';
+        var s2 = document.createElement('div'); s2.className = 'c-fix';
+        s2.textContent = '\u2192 ' + LABELS[c.correct] + '. ' + c.reason;
+        d.appendChild(s1); d.appendChild(s2);
+        box.appendChild(d);
+      });
+    }
+    lastResult = 'INSTRUCTIONS, PLEASE. \u2014 End of shift at the Ministry of Data Agents: ' +
+      'SCORE ' + state.score + ', ACCURACY ' + acc + '%, RANK: ' + rank.t +
+      '. Can you route Fabric Data Agent instructions better than me? ' +
+      'Regulations: https://learn.microsoft.com/en-us/fabric/data-science/semantic-model-best-practices';
+    showScreen(scrEnd);
+  }
+
+  $('btn-copy').addEventListener('click', function(){
+    var btn = this;
+    function done(){ btn.textContent = 'COPIED!'; setTimeout(function(){ btn.textContent = 'COPY RESULT'; }, 1400); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(lastResult).then(done, done);
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = lastResult; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); }catch(e){}
+      document.body.removeChild(ta); done();
+    }
+  });
+
+  /* ---------------- Shift control ---------------- */
+  function startShift(){
+    state.deck = shuffle(ALL);
+    state.i = 0; state.score = 0; state.streak = 0; state.best = 0;
+    state.correct = 0; state.citations = []; state.busy = true;
+    docArea.innerHTML = ''; docEl = null;
+    showScreen(scrGame);
+    updateHUD();
+    spawnDoc();
+  }
+
+  $('btn-begin').addEventListener('click', function(){
+    AudioSys.ensure(); AudioSys.click();
+    if (ALL.length === 0) return;
+    startShift();
+  });
+  $('btn-again').addEventListener('click', function(){
+    AudioSys.ensure(); AudioSys.click();
+    startShift();
+  });
+
+  document.querySelectorAll('.ctl').forEach(function(b){
+    b.addEventListener('click', function(){ decide(b.getAttribute('data-choice')); });
+  });
+
+  var muteBtn = $('btn-mute');
+  function toggleMute(){
+    AudioSys.muted = !AudioSys.muted;
+    muteBtn.textContent = AudioSys.muted ? 'SOUND: OFF' : 'SOUND: ON';
+  }
+  muteBtn.addEventListener('click', toggleMute);
+
+  window.addEventListener('keydown', function(e){
+    if (e.key === 'm' || e.key === 'M'){ toggleMute(); return; }
+    if (!scrGame.classList.contains('active')) return;
+    if (!citEl.classList.contains('hidden')){
+      if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); $('btn-ack').click(); }
+      return;
+    }
+    if (e.key === 'ArrowLeft' || e.key === '1'){ e.preventDefault(); decide('prep'); }
+    else if (e.key === 'ArrowRight' || e.key === '3'){ e.preventDefault(); decide('agent'); }
+    else if (e.key === 'ArrowDown' || e.key === '2'){ e.preventDefault(); decide('denied'); }
+  });
+
+  /* ---------------- Boot ---------------- */
+  if (ALL.length === 0){
+    var err = $('data-error');
+    err.style.display = 'block';
+    err.textContent = 'ERROR: No valid scenarios found. Check that scenarios.js sits next to index.html and that each entry has scenario, answer ("prep", "agent" or "denied"), and reason.';
+    $('btn-begin').disabled = true;
+    $('btn-begin').style.opacity = '.4';
+  }
+})();
+</script>
+</body>
+</html>
